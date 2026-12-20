@@ -1,4 +1,4 @@
-# Disney Helper
+# Q Quest
 
 Walt Disney World live wait times, Lightning Lane tracking, wait predictions and a day planner.
 Node + Express, SQLite (`node:sqlite`), no build step. Data: [ThemeParks.wiki](https://themeparks.wiki) (rides, shows, hours) and [Open-Meteo](https://open-meteo.com) (weather); both free, no keys.

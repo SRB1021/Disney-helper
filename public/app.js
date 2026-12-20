@@ -148,7 +148,7 @@ function checkAlerts() {
         delete alerts[r.id]; store.set('alerts', alerts);
         const msg = `${r.name} has reopened!`;
         toast('🔔 ' + msg);
-        if ('Notification' in window && Notification.permission === 'granted') new Notification('Disney Helper', { body: msg });
+        if ('Notification' in window && Notification.permission === 'granted') new Notification('Q Quest', { body: msg });
         renderRides();
       }
       continue;
@@ -159,7 +159,7 @@ function checkAlerts() {
         alertFired[r.id] = true;
         const msg = `${r.name} is down to ${r.standby} min!`;
         toast('🔔 ' + msg);
-        if ('Notification' in window && Notification.permission === 'granted') new Notification('Disney Helper', { body: msg });
+        if ('Notification' in window && Notification.permission === 'granted') new Notification('Q Quest', { body: msg });
       }
     } else alertFired[r.id] = false;
   }

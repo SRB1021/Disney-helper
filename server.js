@@ -38,7 +38,7 @@ if (require.main === module) {
   const app = createApp({ db, api });
   startPoller({ db, api });
   const port = process.env.PORT || 3000;
-  app.listen(port, () => console.log(`Disney Helper on :${port}`));
+  app.listen(port, () => console.log(`Q Quest on :${port}`));
 }
 
 module.exports = { createApp };
