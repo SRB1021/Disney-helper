@@ -31,6 +31,7 @@ const TABLE = [
   [/palais du cin[eé]ma/, 20], [/bruce'?s shark world/, 10], [/short film festival/, 15], [/kidcot/, 10],
   [/advanced training lab/, 15], [/imageworks/, 15], [/awesome planet/, 10], [/project tomorrow/, 15],
   [/seabase aquarium/, 20], [/house of the whispering willows/, 10],
+  [/off the page/, 10],
   [/gallery/, 10],                       // EPCOT pavilion galleries (Gallery of Arts and History, Stave Church, ...)
   // Animal Kingdom
   [/flight of passage/, 6], [/na.?vi river/, 5], [/expedition everest/, 4], [/kilimanjaro/, 20],

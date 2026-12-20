@@ -84,7 +84,7 @@ function distM(a, b) {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
 }
-const walkTime = (a, b, pace) => Math.max(1, Math.round(distM(a, b) / pace));
+const walkTime = (a, b, pace) => { const d = distM(a, b); return d < 5 ? 0 : Math.max(1, Math.round(d / pace)); };   // same spot (re-riding) = no walk
 
 function pathLength(order, start) {
   let d = 0, prev = start || null;

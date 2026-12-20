@@ -57,3 +57,16 @@ test('the plan API resolves a food request using the park restaurants', async ()
   const food = await h.food('p');
   assert.deepEqual(food.themes, ['American', 'Italian']);
 });
+
+test('"ride it N times" adds laps of the same ride, labeled, with one Lightning Lane use at most', async () => {
+  const mk = (id, lat) => ({ id, name: id.toUpperCase(), status: 'OPERATING', standby: 10, lat, lng: -81.58, llMulti: null, llSingle: null });
+  const api = { getLive: async () => [mk('a', 28.42), mk('b', 28.425)], getLocations: async () => ({ center: { lat: 28.42, lng: -81.58 } }) };
+  const h = createHandlers({ db: createNullDb(), api, weatherApi: {} });
+  const plan = await h.plan({ parkId: 'p', mustDos: ['a', 'b'], repeats: { a: 3, b: 1 }, startMin: 540, endMin: 1260 });
+  const rides = plan.steps.filter((s) => s.kind === 'ride');
+  assert.equal(rides.length, 4);
+  assert.deepEqual(rides.filter((s) => s.rideId === 'a').map((s) => s.lap), [1, 2, 3]);
+  assert.ok(rides.every((s) => !s.rideId.includes('#')));
+  assert.ok(rides.find((s) => s.lap === 2).name.includes('(ride 2 of 3)'));
+  assert.equal(rides.find((s) => s.rideId === 'b').lap, undefined);
+});

@@ -44,7 +44,9 @@ const state = {
 };
 const picks = new Set(store.get('mustDos', []));
 const favs = new Set(store.get('favs', []));
-const rideMins = store.get('rideMins', {});   // rideId -> ride length the user set (minutes)
+const rideMins = store.get('rideMins', {});
+const rideReps = store.get('rideReps', {});   // rideId -> how many times to ride it (1-5)
+const repsOf = (id) => Math.min(5, Math.max(1, Math.round(Number(rideReps[id])) || 1));   // rideId -> ride length the user set (minutes)
 const alerts = store.get('alerts', {});      // rideId -> wait threshold (minutes)
 const alertFired = {};                       // rideId -> already notified?
 let showPicks = store.get('showPicks', []);  // [{id, name, start, durMin}]
@@ -120,7 +122,8 @@ function renderPicks() {
     const len = rideLen(r);
     return `
     <li class="ride${rideClass(r)}"><label class="name"><input type="checkbox" data-id="${r.id}" ${picks.has(r.id) ? 'checked' : ''} ${isOpen(r) ? '' : 'disabled'}> ${esc(r.name)}${isOpen(r) ? '' : isDown(r) ? ' (down — may reopen)' : ' (' + esc(r.status.toLowerCase()) + ')'}</label>
-      ${isOpen(r) ? `<span class="dur" title="How long the ride itself lasts. Change it if you know better.">⏱ <input type="number" min="1" max="120" data-dur="${r.id}" value="${len.min}" aria-label="Ride length in minutes"> min <i class="src src-${len.source}">${SRC_LABEL[len.source]}</i></span>` : ''}</li>`;
+      ${isOpen(r) ? `<span class="dur" title="How long the ride itself lasts. Change it if you know better.">⏱ <input type="number" min="1" max="120" data-dur="${r.id}" value="${len.min}" aria-label="Ride length in minutes"> min <i class="src src-${len.source}">${SRC_LABEL[len.source]}</i></span>` : ''}
+      ${isOpen(r) && picks.has(r.id) ? `<span class="reps">🔁 Ride it <b data-repn="${r.id}">${repsOf(r.id)}</b>× <input type="range" min="1" max="5" step="1" data-rep="${r.id}" value="${repsOf(r.id)}" aria-label="How many times to ride ${esc(r.name)}"></span>` : ''}</li>`;
   }).join('');
 }
 
@@ -271,7 +274,9 @@ function renderMap() {
   const next = rideStops.find((s) => s.endMin > nowMin()) || rideStops[0] || stops[0];
   const best = rideStops.length ? null : suggest();
   const starId = next ? next.ride.id : best?.ride.id;
-  const stepNum = Object.fromEntries(rideStops.map((s) => [s.ride.id, s.n]));
+  const stepNum = {};
+  for (const s of rideStops) (stepNum[s.ride.id] ||= []).push(s.n);
+  for (const id of Object.keys(stepNum)) stepNum[id] = stepNum[id].join(', ');
 
   for (const r of located) {
     let icon = pin(r), z = 0;
@@ -515,7 +520,7 @@ async function buildPlan({ silent = false } = {}) {
   try {
     if (!state.weather) await loadWeather({ rebuild: false });
     const plan = await j('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ parkId: state.parkId, mustDos, events, durations: rideMins, startMin: toMin($('#startTime').value), endMin: toMin($('#endTime').value), pace: Number($('#pace').value), from: state.me }) });
+      body: JSON.stringify({ parkId: state.parkId, mustDos, events, durations: rideMins, repeats: Object.fromEntries(mustDos.filter((id) => repsOf(id) > 1).map((id) => [id, repsOf(id)])), startMin: toMin($('#startTime').value), endMin: toMin($('#endTime').value), pace: Number($('#pace').value), from: state.me }) });
     state.plan = plan;
     const saved = plan.naiveWalkM != null ? plan.naiveWalkM - plan.totalWalkM : 0;
     $('#planNote').innerHTML = `Plan updated ${new Date().toLocaleTimeString()} — refreshes automatically. See the route on the Map tab.`
@@ -565,6 +570,9 @@ document.addEventListener('keydown', (e) => {
   const n = Number(e.key);
   if (n >= 1 && n <= state.parks.length) selectPark(state.parks[n - 1].id);   // 1-6 jump between parks
 });
+$('#picks').addEventListener('input', (e) => {      // live number next to the slider
+  if (e.target.dataset.rep != null) { const b = document.querySelector(`[data-repn="${e.target.dataset.rep}"]`); if (b) b.textContent = e.target.value; }
+});
 $('#picks').addEventListener('change', (e) => {
   if (e.target.dataset.dur != null) {              // ride-length box
     const id = e.target.dataset.dur, v = Math.round(Number(e.target.value));
@@ -575,8 +583,15 @@ $('#picks').addEventListener('change', (e) => {
     if (planBuilt) buildPlan({ silent: true });
     return;
   }
+  if (e.target.dataset.rep != null) {              // how-many-times slider
+    const id = e.target.dataset.rep, n = Math.min(5, Math.max(1, Math.round(Number(e.target.value)) || 1));
+    if (n === 1) delete rideReps[id]; else rideReps[id] = n;
+    store.set('rideReps', rideReps);
+    if (planBuilt) buildPlan({ silent: true });
+    return;
+  }
   e.target.checked ? picks.add(e.target.dataset.id) : picks.delete(e.target.dataset.id);
-  store.set('mustDos', [...picks]);
+  store.set('mustDos', [...picks]); renderPicks();
   if (planBuilt) buildPlan({ silent: true });
 });
 $('#search').addEventListener('input', (e) => { state.q = e.target.value; renderRides(); });

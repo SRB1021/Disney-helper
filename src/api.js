@@ -88,7 +88,7 @@ function createHandlers({ db, api, weatherApi }) {
     },
 
     async plan(body) {
-      const { parkId, mustDos = [], startMin, endMin, walkMin, events = [], from, pace, durations = {} } = body || {};
+      const { parkId, mustDos = [], startMin, endMin, walkMin, events = [], from, pace, durations = {}, repeats = {} } = body || {};
       const cleanEvents = (Array.isArray(events) ? events : []).filter((e) => e && Number.isFinite(e.startMin) && Number.isFinite(e.durMin) && e.durMin > 0)
         .slice(0, 20).map((e) => ({ name: String(e.name || 'Event').slice(0, 80), startMin: e.startMin, durMin: e.durMin,
           ...(e.food && typeof e.food === 'object' ? { food: { id: e.food.id ? String(e.food.id) : undefined, kind: String(e.food.kind || 'any'), theme: String(e.food.theme || 'any') } } : {}) }));
@@ -112,6 +112,13 @@ function createHandlers({ db, api, weatherApi }) {
           llStart: ll?.start ? isoToLocalMinutes(ll.start) : undefined,
         };
       }));
+      // "Ride it N times": extra copies of the ride (no second Lightning Lane), numbered after planning.
+      const reps = repeats && typeof repeats === 'object' ? repeats : {};
+      const baseRides = [...rides];
+      for (const r of baseRides) {
+        const n = Math.min(5, Math.max(1, Math.round(Number(reps[r.id])) || 1));
+        for (let k = 2; k <= n && rides.length < 30; k++) rides.push({ ...r, id: `${r.id}#${k}`, llStart: undefined });
+      }
       // Start point: the user's location if they're actually at the park, else the middle of the park.
       const { center } = await api.getLocations(parkId).catch(() => ({ center: null }));
       const here = from && Number.isFinite(from.lat) && Number.isFinite(from.lng) ? { lat: from.lat, lng: from.lng } : null;
@@ -119,6 +126,14 @@ function createHandlers({ db, api, weatherApi }) {
       const start = atPark ? here : center;
       const paceM = Number.isFinite(pace) ? Math.min(140, Math.max(40, pace)) : DEFAULT_PACE;
       const plan = planDay(rides, { startMin, endMin, walkMin, events: cleanEvents, start, pace: paceM });
+      const baseId = (id) => String(id).split('#')[0];
+      const seen = {}, total = {};
+      for (const st of plan.steps) if (st.kind === 'ride') total[baseId(st.rideId)] = (total[baseId(st.rideId)] || 0) + 1;
+      for (const st of plan.steps) if (st.kind === 'ride') {
+        const b = baseId(st.rideId); st.rideId = b;
+        if (total[b] > 1) { st.lap = seen[b] = (seen[b] || 0) + 1; st.laps = total[b]; st.name = `${st.name} (ride ${st.lap} of ${st.laps})`; }
+      }
+      plan.skipped = [...new Set(plan.skipped.map(baseId))];
       plan.startedFrom = atPark ? 'you' : center ? 'park' : 'unknown';
       plan.unavailable = unavailable;
       // For comparison: how far you'd walk visiting the same rides in shortest-wait order.
