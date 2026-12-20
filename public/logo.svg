@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Q Quest logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Queue Quest logo">
   <defs>
     <radialGradient id="g" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#7a5cf0"/><stop offset="1" stop-color="#2d1f7a"/></radialGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#e8a91c"/></linearGradient>
