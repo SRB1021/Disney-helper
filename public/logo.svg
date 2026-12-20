@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Disney Helper logo">
+  <defs>
+    <radialGradient id="g" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#7a5cf0"/><stop offset="1" stop-color="#2d1f7a"/></radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#e8a91c"/></linearGradient>
+  </defs>
+  <circle cx="32" cy="32" r="30" fill="url(#g)" stroke="url(#gold)" stroke-width="3"/>
+  <!-- firework burst -->
+  <g stroke="#ffe58a" stroke-width="1.6" stroke-linecap="round" opacity=".85">
+    <path d="M32 8v6M32 50v6M8 32h6M50 32h6M15 15l4 4M45 45l4 4M49 15l-4 4M19 45l-4 4"/>
+  </g>
+  <!-- compass star -->
+  <path d="M32 11l5 16 16 5-16 5-5 16-5-16-16-5 16-5z" fill="url(#gold)"/>
+  <circle cx="32" cy="32" r="4" fill="#2d1f7a"/><circle cx="32" cy="32" r="1.6" fill="#fff"/>
+  <!-- sparkles -->
+  <path d="M50 12l1.2 3.2 3.2 1.2-3.2 1.2L50 21l-1.2-3.4-3.2-1.2 3.2-1.2z" fill="#fff"/>
+  <path d="M14 46l.9 2.4 2.4.9-2.4.9-.9 2.4-.9-2.4-2.4-.9 2.4-.9z" fill="#fff" opacity=".9"/>
+</svg>
