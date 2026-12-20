@@ -364,6 +364,10 @@ function renderPinned() {
 }
 
 // ---------- food ----------
+// Disney has no public booking API, so "book" opens Disney's own dining reservations page (and copies the name to paste in its search).
+const BOOK_URL = 'https://disneyworld.disney.go.com/dining/';
+const needsBooking = (r) => r.kind === 'sit' || r.character;
+function bookBtn(r) { return needsBooking(r) ? `<a class="book" href="${BOOK_URL}" target="_blank" rel="noopener" data-book="${esc(r.name)}">📅 Book</a>` : ''; }
 const KIND_ICON = { sit: '🍽️', quick: '🍔', snack: '🍦', bar: '🍹' };
 const KIND_NAME = { sit: 'Sit-down meal', quick: 'Quick bite', snack: 'Snack / treat', bar: 'Drinks & lounge' };
 async function loadFood() {
@@ -388,6 +392,7 @@ function fillFoodSelects() {
 const foodUnavailable = (r) => r.status === 'CLOSED' || r.status === 'REFURBISHMENT';
 function renderFood() {
   const f = state.food; if (!f) return;
+  updateMealNote();
   const q = state.foodQ.trim().toLowerCase(), theme = $('#foodTheme').value, k = state.foodKind;
   const rows = f.restaurants.filter((r) => (!q || r.name.toLowerCase().includes(q))
     && (theme === 'any' || r.themes.includes(theme))
@@ -398,9 +403,13 @@ function renderFood() {
   $('#foodList').innerHTML = rows.map(({ r, d }) => `
     <li class="ride food${foodUnavailable(r) ? ' unavailable' : ''}">
       <div class="name">${KIND_ICON[r.kind]} ${esc(r.name)}${r.character ? ' 🐭' : ''}
-        <div class="ll">${esc(KIND_NAME[r.kind])} · ${r.themes.map(esc).join(', ')}${d != null ? ` · 🚶 ${Math.max(1, Math.round(d / WALK_M_PER_MIN))} min away` : ''}${foodUnavailable(r) ? ' · closed' : ''}</div></div>
-      <div class="times">${foodUnavailable(r) ? '' : `<button class="${chosen === r.id ? 'on' : ''}" data-food="${esc(r.id)}">${chosen === r.id ? '✅ In plan' : '➕ Add to plan'}</button>`}</div>
+        <div class="ll">${esc(KIND_NAME[r.kind])} · ${r.themes.map(esc).join(', ')}${d != null ? ` · 🚶 ${Math.max(1, Math.round(d / WALK_M_PER_MIN))} min away` : ''}${foodUnavailable(r) ? ' · closed' : ''}${needsBooking(r) && !foodUnavailable(r) ? ' · <b>reservation recommended</b>' : ''}</div></div>
+      <div class="times">${foodUnavailable(r) ? '' : `${bookBtn(r)}<button class="${chosen === r.id ? 'on' : ''}" data-food="${esc(r.id)}">${chosen === r.id ? '✅ In plan' : '➕ Add to plan'}</button>`}</div>
     </li>`).join('') || '<li class="muted">No restaurants match.</li>';
+}
+function updateMealNote() {
+  const r = state.food?.restaurants.find((x) => x.id === $('#mealPlace').value);
+  $('#mealNote').innerHTML = $('#meal').checked && r && needsBooking(r) ? `${esc(r.name)} usually needs a reservation. ${bookBtn(r)}` : '';
 }
 function mealRequest() {
   if (!$('#meal').checked) return null;
@@ -544,6 +553,8 @@ document.addEventListener('click', (e) => {
   if (fav) { const id = fav.dataset.fav; favs.has(id) ? favs.delete(id) : favs.add(id); store.set('favs', [...favs]); return renderRides(); }
   const bell = e.target.closest('[data-bell]'); if (bell) return toggleBell(bell.dataset.bell);
   const sh = e.target.closest('[data-show]'); if (sh) return toggleShow(sh);
+  const bk = e.target.closest('[data-book]');
+  if (bk) { try { navigator.clipboard?.writeText(bk.dataset.book); toast(`📅 Opening Disney's dining page — search for “${bk.dataset.book}” (name copied)`); } catch {} return; }
   const fd = e.target.closest('[data-food]'); if (fd) { e.preventDefault(); return addFoodToPlan({ id: fd.dataset.food }); }
   const fchip = e.target.closest('#foodChips button');
   if (fchip) { state.foodKind = fchip.dataset.k; document.querySelectorAll('#foodChips button').forEach((b) => b.classList.toggle('on', b === fchip)); return renderFood(); }
