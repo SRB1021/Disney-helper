@@ -4,6 +4,8 @@ Walt Disney World live wait times, Lightning Lane tracking, wait predictions and
 Node + Express, SQLite (`node:sqlite`), no build step. Data: [ThemeParks.wiki](https://themeparks.wiki) (rides, shows, hours) and [Open-Meteo](https://open-meteo.com) (weather); both free, no keys.
 
 ## Features
+
+- 🍴 Food tab: restaurants and snacks per park (closest first), filter by type and theme, add a food stop to your plan (a named place, or "closest match"), shown on the map
 Live waits with gray unavailable rides, favorites, search/filters and wait alerts · crowd level and park hours ·
 typical-wait-by-hour chart (fills in as history is collected) · map with your location, a suggested next ride and your
 plan's route · day planner that orders stops by walking distance (exact shortest route for up to 10 rides) with meal break and pinned shows · shows tab · 3-day weather with rain tips ·

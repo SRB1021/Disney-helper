@@ -38,7 +38,7 @@ function toast(msg) {
 
 // ---------- state ----------
 const state = {
-  parks: [], parkId: null, rides: [], shows: [], plan: null, weather: null,
+  parks: [], parkId: null, rides: [], shows: [], plan: null, weather: null, food: null, foodKind: 'any', foodQ: '',
   me: null, map: null, layer: null, meMarker: null, fitted: null, chart: null, fchart: null,
   filter: 'all', q: '', hours: null,
 };
@@ -222,13 +222,15 @@ async function loadForecast() {
 
 function selectPark(id) {
   if (!state.parks.some((p) => p.id === id)) return;
-  state.parkId = id; state.fitted = null; state.plan = null; state.weather = null; state.rides = []; state.shows = [];
+  state.parkId = id; state.fitted = null; state.plan = null; state.weather = null; state.rides = []; state.shows = []; state.food = null;
+  $('#mealPlace').value = ''; $('#mealTheme').value = 'any'; $('#foodTheme').value = 'any';
   planBuilt = false; removedNames.clear(); $('#timeline').innerHTML = ''; $('#planNote').textContent = '';
   store.set('park', id);
   document.querySelectorAll('#parkbar button').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
   $('#rides').innerHTML = '<li class="muted">Loading…</li>';
   loadLive(); loadForecast();
   if (!$('#weather').hidden) loadWeather();
+  if (!$('#food').hidden || $('#meal').checked || $('#showFood').checked) loadFood();
 }
 
 // ---------- map ----------
@@ -261,11 +263,15 @@ function renderMap() {
   const byId = Object.fromEntries(located.map((r) => [r.id, r]));
 
   // Plan path: ordered ride stops (events/shows have no coordinates).
-  const stops = (state.plan?.steps || []).filter((s) => s.kind === 'ride' && byId[s.rideId]).map((s, i) => ({ ...s, n: i + 1, ride: byId[s.rideId] }));
-  const next = stops.find((s) => s.endMin > nowMin()) || stops[0];
-  const best = stops.length ? null : suggest();
+  const foodStop = (state.plan?.steps || []).find((s) => s.kind === 'event' && s.place);
+  let rn = 0;
+  const stops = (state.plan?.steps || []).filter((s) => (s.kind === 'ride' && byId[s.rideId]) || (s.kind === 'event' && s.place))
+    .map((s) => s.kind === 'ride' ? { ...s, n: ++rn, ride: byId[s.rideId] } : { ...s, food: true, ride: { id: s.place.id, name: s.place.name, lat: s.place.lat, lng: s.place.lng } });
+  const rideStops = stops.filter((s) => !s.food);
+  const next = rideStops.find((s) => s.endMin > nowMin()) || rideStops[0] || stops[0];
+  const best = rideStops.length ? null : suggest();
   const starId = next ? next.ride.id : best?.ride.id;
-  const stepNum = Object.fromEntries(stops.map((s) => [s.ride.id, s.n]));
+  const stepNum = Object.fromEntries(rideStops.map((s) => [s.ride.id, s.n]));
 
   for (const r of located) {
     let icon = pin(r), z = 0;
@@ -275,13 +281,24 @@ function renderMap() {
       .bindPopup(`<b>${esc(r.name)}</b><br>${isOpen(r) ? (r.standby != null ? r.standby + ' min wait' : 'Open') : isDown(r) ? 'Temporarily down — may reopen' : esc(r.status)}${stepNum[r.id] ? `<br>Plan stop #${stepNum[r.id]}` : ''}`);
   }
 
+  if ($('#showFood').checked && state.food) {
+    for (const r of state.food.restaurants.filter((x) => x.lat != null && !foodUnavailable(x) && x.id !== foodStop?.place.id)) {
+      L.marker([r.lat, r.lng], { icon: L.divIcon({ className: '', iconSize: [22, 22], html: `<div class="pin food">${KIND_ICON[r.kind]}</div>` }), zIndexOffset: -100 }).addTo(state.layer)
+        .bindPopup(`<b>${esc(r.name)}</b><br>${esc(KIND_NAME[r.kind])} · ${r.themes.map(esc).join(', ')}<br><a href="#" data-food="${esc(r.id)}">➕ Add to my plan</a>`);
+    }
+  }
+  if (foodStop) {
+    const p = foodStop.place;
+    L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', iconSize: [34, 34], html: '<div class="pin step foodstep">🍴</div>' }), zIndexOffset: 950 }).addTo(state.layer)
+      .bindPopup(`<b>${esc(p.name)}</b><br>Your food stop · ${fmtMin(foodStop.startMin)}`);
+  }
   let rec;
   if (stops.length) {
     const pts = [...(state.me ? [state.me] : []), ...stops.map((s) => s.ride)].map((p) => ({ lat: p.lat, lng: p.lng }));
     L.polyline(pts.map((p) => [p.lat, p.lng]), { color: '#5b3fd6', weight: 4, opacity: .85 }).addTo(state.layer);
     let meters = 0; for (let i = 1; i < pts.length; i++) meters += distM(pts[i - 1], pts[i]);
     const saved = state.plan.naiveWalkM != null ? state.plan.naiveWalkM - state.plan.totalWalkM : 0;
-    rec = `🗺️ <b>Your plan: ${stops.length} stop${stops.length > 1 ? 's' : ''}</b>, ordered by what's closest · about ${(meters / 1609).toFixed(1)} mi of walking (straight-line)${saved > 150 ? `, <b>${(saved / 1609).toFixed(1)} mi less</b> than going by shortest wait` : ''}. Next: <b>${esc(next.ride.name)}</b> (${fmtMin(next.startMin)}).`;
+    rec = `🗺️ <b>Your plan: ${rideStops.length} ride${rideStops.length === 1 ? '' : 's'}${foodStop ? ` + 🍴 ${esc(foodStop.place.name)}` : ''}</b>, ordered by what's closest · about ${(meters / 1609).toFixed(1)} mi of walking (straight-line)${saved > 150 ? `, <b>${(saved / 1609).toFixed(1)} mi less</b> than going by shortest wait` : ''}. Next: <b>${esc(next.ride.name)}</b> (${fmtMin(next.startMin)}).`;
   } else if (best) {
     if (state.me) L.polyline([[state.me.lat, state.me.lng], [best.ride.lat, best.ride.lng]], { color: '#5b3fd6', dashArray: '6 8' }).addTo(state.layer);
     rec = `⭐ <b>Go to ${esc(best.ride.name)}</b> — ${best.ride.standby} min wait${state.me ? `, about ${best.walk} min walk` : ''}.${state.me ? '' : ' <span class="muted">Tap “Show where I am” to include walking time. Build a plan to see your route here.</span>'}`;
@@ -303,7 +320,7 @@ function locate() {
   navigator.geolocation.watchPosition((pos) => {
     state.me = { lat: pos.coords.latitude, lng: pos.coords.longitude };
     $('#locMsg').textContent = 'Location on';
-    renderMap();
+    renderMap(); if (!$('#food').hidden) renderFood();
   }, (err) => { $('#locMsg').textContent = err.code === 1 ? 'Location blocked — allow it in your browser to see where you are.' : 'Couldn’t get your location.'; },
   { enableHighAccuracy: true, maximumAge: 15000 });
 }
@@ -344,6 +361,58 @@ function todaysPins() { const today = dayOf(Date.now()); return showPicks.filter
 function renderPinned() {
   const pins = todaysPins();
   $('#pinned').textContent = pins.length ? '📌 Pinned today: ' + pins.map((p) => `${p.name} ${fmtTime(p.start)}`).join(' · ') : 'Pin show times on the Shows tab to schedule them here.';
+}
+
+// ---------- food ----------
+const KIND_ICON = { sit: '🍽️', quick: '🍔', snack: '🍦', bar: '🍹' };
+const KIND_NAME = { sit: 'Sit-down meal', quick: 'Quick bite', snack: 'Snack / treat', bar: 'Drinks & lounge' };
+async function loadFood() {
+  if (!state.parkId) return;
+  if (state.food) { renderFood(); return; }
+  const id = state.parkId;
+  try {
+    const f = await j(`/api/parks/${id}/food`);
+    if (id !== state.parkId) return;
+    state.food = f; fillFoodSelects(); renderFood(); renderMap();
+  } catch (e) { $('#foodList').innerHTML = `<li class="error">Couldn’t load restaurants: ${esc(e.message)}</li>`; }
+}
+function fillFoodSelects() {
+  const f = state.food; if (!f) return;
+  const themeOpts = '<option value="any">Any theme</option>' + f.themes.map((t) => `<option>${esc(t)}</option>`).join('');
+  for (const sel of ['#foodTheme', '#mealTheme']) { const cur = $(sel).value; $(sel).innerHTML = themeOpts; $(sel).value = f.themes.includes(cur) ? cur : 'any'; }
+  const cur = $('#mealPlace').value;
+  $('#mealPlace').innerHTML = '<option value="">Suggest the closest one</option>' + [...f.restaurants].sort((a, b) => a.name.localeCompare(b.name))
+    .map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+  $('#mealPlace').value = f.restaurants.some((r) => r.id === cur) ? cur : '';
+}
+const foodUnavailable = (r) => r.status === 'CLOSED' || r.status === 'REFURBISHMENT';
+function renderFood() {
+  const f = state.food; if (!f) return;
+  const q = state.foodQ.trim().toLowerCase(), theme = $('#foodTheme').value, k = state.foodKind;
+  const rows = f.restaurants.filter((r) => (!q || r.name.toLowerCase().includes(q))
+    && (theme === 'any' || r.themes.includes(theme))
+    && (k === 'any' || (k === 'char' ? r.character : r.kind === k)))
+    .map((r) => ({ r, d: state.me && r.lat != null ? distM(state.me, r) : null }))
+    .sort((a, b) => (foodUnavailable(a.r) - foodUnavailable(b.r)) || (a.d != null && b.d != null ? a.d - b.d : a.r.name.localeCompare(b.r.name)));
+  const chosen = $('#meal').checked ? $('#mealPlace').value : null;
+  $('#foodList').innerHTML = rows.map(({ r, d }) => `
+    <li class="ride food${foodUnavailable(r) ? ' unavailable' : ''}">
+      <div class="name">${KIND_ICON[r.kind]} ${esc(r.name)}${r.character ? ' 🐭' : ''}
+        <div class="ll">${esc(KIND_NAME[r.kind])} · ${r.themes.map(esc).join(', ')}${d != null ? ` · 🚶 ${Math.max(1, Math.round(d / WALK_M_PER_MIN))} min away` : ''}${foodUnavailable(r) ? ' · closed' : ''}</div></div>
+      <div class="times">${foodUnavailable(r) ? '' : `<button class="${chosen === r.id ? 'on' : ''}" data-food="${esc(r.id)}">${chosen === r.id ? '✅ In plan' : '➕ Add to plan'}</button>`}</div>
+    </li>`).join('') || '<li class="muted">No restaurants match.</li>';
+}
+function mealRequest() {
+  if (!$('#meal').checked) return null;
+  return { id: $('#mealPlace').value || undefined, kind: $('#mealKind').value, theme: $('#mealTheme').value };
+}
+function addFoodToPlan({ id = '', kind = 'any', theme = 'any' } = {}) {
+  $('#meal').checked = true;
+  $('#mealKind').value = kind; $('#mealTheme').value = theme; $('#mealPlace').value = id;
+  const name = id ? state.food?.restaurants.find((r) => r.id === id)?.name : null;
+  toast(name ? `🍴 ${name} added to your plan` : '🍴 Food added to your plan — it will pick the closest match');
+  renderFood();
+  if (picks.size) buildPlan({ silent: true }); else toast('Pick at least one ride on the Plan tab to see your food stop in the plan.');
 }
 
 // ---------- weather ----------
@@ -433,7 +502,7 @@ async function buildPlan({ silent = false } = {}) {
     state.plan = null; renderMap(); return;
   }
   const events = todaysPins().map((p) => ({ name: '🎭 ' + p.name, startMin: isoToMin(p.start), durMin: p.durMin }));
-  if ($('#meal').checked) events.push({ name: '🍽️ Meal break', startMin: toMin($('#mealTime').value), durMin: Number($('#mealLen').value) || 45 });
+  if ($('#meal').checked) { await loadFood(); events.push({ name: '🍽️ Food', startMin: toMin($('#mealTime').value), durMin: Number($('#mealLen').value) || 45, food: mealRequest() }); }
   try {
     if (!state.weather) await loadWeather({ rebuild: false });
     const plan = await j('/api/plan', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -447,7 +516,7 @@ async function buildPlan({ silent = false } = {}) {
       + warnHtml(paused);
     let n = 0;
     out.innerHTML = plan.steps.map((s) => s.kind === 'event'
-      ? `<li class="evt"><span class="num">📌</span><div><b>${esc(s.name)}</b> — ${fmtMin(s.startMin)}–${fmtMin(s.endMin)}${s.late ? ' <span class="muted">(you may arrive late)</span>' : ''}</div></li>`
+      ? `<li class="evt"><span class="num">${s.place || s.noPlace ? '🍴' : '📌'}</span><div><b>${esc(s.name)}</b>${s.noPlace ? '' : ` — ${fmtMin(s.startMin)}–${fmtMin(s.endMin)}`}${s.late ? ' <span class="muted">(you may arrive late)</span>' : ''}${s.place ? `<br><span class="muted">${esc(KIND_NAME[s.place.kind] || '')} · ${s.place.themes.map(esc).join(', ')}${s.walkMin ? ` · 🚶 ${s.walkMin} min walk (${Math.round(s.walkM * 3.281)} ft)` : ''}</span>` : ''}</div></li>`
       : `<li><span class="num">${++n}</span><div><b>${esc(s.name)}</b>${s.walkMin ? ` <span class="muted">· 🚶 ${s.walkMin} min walk (${Math.round(s.walkM * 3.281)} ft)</span>` : ''}<br>${s.usesLightningLane
         ? `⚡ <b>With Lightning Lane:</b> arrive ${fmtMin(s.arriveMin)}, ~${s.waitMin} min wait + ride ~${s.rideMin} min, done ${fmtMin(s.endMin)}.<br><span class="muted"><b>Without Lightning Lane:</b> ~${s.altWaitMin} min wait, done ${fmtMin(s.altEndMin)}.</span>`
         : `arrive ${fmtMin(s.arriveMin)}, wait ~${s.waitMin} min + ride ~${s.rideMin} min, done ${fmtMin(s.endMin)}`}${rainAt(s.arriveMin) ? ' ☔' : ''}</div></li>`).join('')
@@ -459,10 +528,11 @@ async function buildPlan({ silent = false } = {}) {
 // ---------- events ----------
 function showView(view) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.view === view));
-  for (const v of ['live', 'map', 'plan', 'shows', 'weather']) $('#' + v).hidden = v !== view;
+  for (const v of ['live', 'map', 'plan', 'shows', 'food', 'weather']) $('#' + v).hidden = v !== view;
   if (view === 'map') { renderMap(); setTimeout(() => state.map?.invalidateSize(), 50); }
   if (view === 'weather') loadWeather();
-  if (view === 'plan') renderPinned();
+  if (view === 'food') loadFood();
+  if (view === 'plan') { renderPinned(); loadFood(); }
 }
 
 document.addEventListener('click', (e) => {
@@ -474,6 +544,9 @@ document.addEventListener('click', (e) => {
   if (fav) { const id = fav.dataset.fav; favs.has(id) ? favs.delete(id) : favs.add(id); store.set('favs', [...favs]); return renderRides(); }
   const bell = e.target.closest('[data-bell]'); if (bell) return toggleBell(bell.dataset.bell);
   const sh = e.target.closest('[data-show]'); if (sh) return toggleShow(sh);
+  const fd = e.target.closest('[data-food]'); if (fd) { e.preventDefault(); return addFoodToPlan({ id: fd.dataset.food }); }
+  const fchip = e.target.closest('#foodChips button');
+  if (fchip) { state.foodKind = fchip.dataset.k; document.querySelectorAll('#foodChips button').forEach((b) => b.classList.toggle('on', b === fchip)); return renderFood(); }
   const ride = e.target.closest('#rides .ride'); if (ride) showDetail(ride.dataset.id);
 });
 document.addEventListener('keydown', (e) => {
@@ -499,6 +572,15 @@ $('#search').addEventListener('input', (e) => { state.q = e.target.value; render
 $('#sort').addEventListener('change', renderRides);
 $('#locate').addEventListener('click', locate);
 $('#build').addEventListener('click', () => buildPlan());
+$('#meal').addEventListener('change', () => { if ($('#meal').checked) loadFood(); renderFood(); });
+for (const id of ['#mealKind', '#mealTheme', '#mealPlace']) $(id).addEventListener('change', () => { if (!$('#meal').checked) { $('#meal').checked = true; loadFood(); } renderFood(); if (planBuilt) buildPlan({ silent: true }); });
+$('#showFood').addEventListener('change', () => { if ($('#showFood').checked) loadFood(); renderMap(); });
+$('#foodSearch').addEventListener('input', (e) => { state.foodQ = e.target.value; renderFood(); });
+$('#foodTheme').addEventListener('change', renderFood);
+$('#foodSuggest').addEventListener('click', () => {
+  const k = state.foodKind;
+  addFoodToPlan({ kind: ['sit', 'quick', 'snack', 'bar'].includes(k) ? k : 'any', theme: $('#foodTheme').value });
+});
 for (const id of ['#startTime', '#endTime', '#pace', '#meal', '#mealTime', '#mealLen']) $(id).addEventListener('change', () => { if (planBuilt) buildPlan({ silent: true }); });
 
 (async function init() {

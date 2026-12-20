@@ -34,6 +34,7 @@
     <button data-view="map">🗺️ Map</button>
     <button data-view="plan">📋 Plan</button>
     <button data-view="shows">🎭 Shows</button>
+    <button data-view="food">🍴 Food</button>
     <button data-view="weather">⛅ Weather</button>
   </nav>
 </div>
@@ -75,6 +76,7 @@
     <div class="controls">
       <button id="locate" class="primary small">📍 Show where I am</button>
       <span id="locMsg" class="muted"></span>
+      <label><input type="checkbox" id="showFood"> 🍴 Show restaurants</label>
     </div>
     <div id="mapEl"></div>
     <p class="muted legend">Green/orange/red = wait · gray = not available · ⭐ = next stop · numbered purple = your plan in order (straight lines, not walking paths) · blue dot = you</p>
@@ -89,10 +91,16 @@
         <label>Walking pace <select id="pace"><option value="60">Slow</option><option value="80" selected>Normal</option><option value="100">Fast</option></select></label>
       </div>
       <div class="controls">
-        <label><input type="checkbox" id="meal"> 🍽️ Meal break</label>
+        <label><input type="checkbox" id="meal"> 🍽️ Add food to my plan</label>
         <label>at <input type="time" id="mealTime" value="12:30"></label>
         <label>for <input type="number" id="mealLen" value="45" min="10" max="120"> min</label>
       </div>
+      <div class="controls" id="mealOpts">
+        <label>Type <select id="mealKind"><option value="any">Anything</option><option value="sit">Sit-down meal</option><option value="quick">Quick bite</option><option value="snack">Snack / treat</option><option value="bar">Drinks &amp; lounge</option></select></label>
+        <label>Theme <select id="mealTheme"><option value="any">Any theme</option></select></label>
+        <label>Place <select id="mealPlace"><option value="">Suggest the closest one</option></select></label>
+      </div>
+      <p id="mealNote" class="muted"></p>
       <p id="pinned" class="muted"></p>
     </div>
     <ul id="picks" class="rides"></ul>
@@ -104,6 +112,25 @@
   <section id="shows" hidden>
     <p class="muted">Tap a time to pin it. Pinned shows are scheduled into your plan.</p>
     <ul id="showList" class="rides"></ul>
+  </section>
+
+  <section id="food" hidden>
+    <p class="muted">Restaurants and snacks in this park, closest first (turn on 📍 location on the Map tab for real distances). Tap “Add to plan” to eat there, or pick a theme and let the plan choose the closest match.</p>
+    <div class="controls">
+      <input id="foodSearch" type="search" placeholder="Search restaurants…" aria-label="Search restaurants">
+      <label>Theme <select id="foodTheme"><option value="any">Any theme</option></select></label>
+    </div>
+    <div class="chips" id="foodChips">
+      <button data-k="any" class="on">All</button>
+      <button data-k="sit">🍽️ Sit-down</button>
+      <button data-k="quick">🍔 Quick bite</button>
+      <button data-k="snack">🍦 Snacks</button>
+      <button data-k="bar">🍹 Drinks</button>
+      <button data-k="char">🐭 Characters</button>
+    </div>
+    <button id="foodSuggest" class="primary small">🍴 Add food to my plan — suggest one near my plan</button>
+    <ul id="foodList" class="rides"></ul>
+    <p class="muted tip">Type and theme are guessed from each restaurant's name; Disney's data doesn't include menus or reservations. Tap a name for its spot on the map.</p>
   </section>
 
   <section id="weather" hidden>

@@ -23,6 +23,7 @@ function createApp({ db, api, weatherApi = weather }) {
   app.get('/api/parks/:id/live', route((r) => h.live(r.params.id)));
   app.get('/api/parks/:id/summary', route((r) => h.summary(r.params.id)));
   app.get('/api/parks/:id/shows', route((r) => h.shows(r.params.id)));
+  app.get('/api/parks/:id/food', route((r) => h.food(r.params.id)));
   app.get('/api/parks/:id/forecast', route((r) => h.forecast(r.params.id)));
   app.get('/api/parks/:id/weather', route((r) => h.weather(r.params.id)));
   app.get('/api/parks/:id/center', route((r) => h.center(r.params.id)));

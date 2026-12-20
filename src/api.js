@@ -4,6 +4,7 @@ const { typicalByHour, bestHour, crowdFrom } = require('./predict');
 const { rideInfo } = require('./durations');
 const { planDay, distM, pathLength, DEFAULT_PACE } = require('./planner');
 const { localParts, isoToLocalMinutes } = require('./time');
+const { matches } = require('./food');
 
 class HttpError extends Error {
   constructor(status, message) { super(message); this.status = status; }
@@ -55,6 +56,13 @@ function createHandlers({ db, api, weatherApi }) {
 
     shows: (parkId) => api.getShows(parkId),
 
+    // Restaurants with kind/theme tags; client sorts by distance from the user.
+    async food(parkId) {
+      const list = await api.getRestaurants(parkId);
+      const themes = [...new Set(list.flatMap((r) => r.themes))].sort();
+      return { restaurants: list, themes };
+    },
+
     // Typical wait by hour across the whole park (needs a few days of history).
     forecast: (parkId) => cached(`forecast:${parkId}`, 10 * 60_000, async () => {
       const typical = typicalByHour(await db.samplesByPark(parkId, since()), localParts(Date.now()).dow);
@@ -82,9 +90,15 @@ function createHandlers({ db, api, weatherApi }) {
     async plan(body) {
       const { parkId, mustDos = [], startMin, endMin, walkMin, events = [], from, pace, durations = {} } = body || {};
       const cleanEvents = (Array.isArray(events) ? events : []).filter((e) => e && Number.isFinite(e.startMin) && Number.isFinite(e.durMin) && e.durMin > 0)
-        .slice(0, 20).map((e) => ({ name: String(e.name || 'Event').slice(0, 80), startMin: e.startMin, durMin: e.durMin }));
+        .slice(0, 20).map((e) => ({ name: String(e.name || 'Event').slice(0, 80), startMin: e.startMin, durMin: e.durMin,
+          ...(e.food && typeof e.food === 'object' ? { food: { id: e.food.id ? String(e.food.id) : undefined, kind: String(e.food.kind || 'any'), theme: String(e.food.theme || 'any') } } : {}) }));
       if (!parkId || !Array.isArray(mustDos) || !mustDos.length) throw new HttpError(400, 'parkId and a non-empty mustDos[] are required');
       const live = await api.getLive(parkId);
+      // Food stops: attach the restaurants that fit (named one, or any matching kind/theme). The planner picks the nearest.
+      if (cleanEvents.some((e) => e.food)) {
+        const all = (await api.getRestaurants(parkId).catch(() => [])).filter((r) => r.lat != null);
+        for (const e of cleanEvents) if (e.food) { e.choices = all.filter((r) => matches(r, e.food)); delete e.food; }
+      }
       const found = mustDos.map((id) => live.find((r) => r.id === id)).filter(Boolean);
       // Only open rides can be planned; closed/down ones are reported back instead of scheduled.
       const unavailable = found.filter((r) => r.status !== 'OPERATING').map((r) => ({ id: r.id, name: r.name, status: r.status }));

@@ -107,3 +107,7 @@ dialog { border:0; border-radius:16px; width:min(92vw,640px); background:var(--c
 .close { float:right; border:0; background:none; color:var(--ink); font-size:1.2rem; cursor:pointer; }
 footer { padding:20px 16px 28px; color:var(--muted); font-size:.82rem; }
 @media (max-width:480px) { .hero h1 { font-size:1.35rem; } .castle { width:60px; } .ride { padding:9px 10px; } }
+
+.pin.food { width:22px; height:22px; line-height:18px; font-size:12px; background:#fff; color:#000; border-color:var(--gold); }
+.pin.foodstep { font-size:16px; }
+li.food .times button { white-space:nowrap; }

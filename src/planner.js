@@ -165,9 +165,18 @@ function planGeo(rides, { startMin = 540, endMin = 1260, walkMin = 10, events = 
   let t = startMin, pos = start, first = true, totalWalkM = 0, totalWalkMin = 0;
 
   const doEvent = (e) => {
-    const walk = first ? 0 : Math.min(walkMin, 5);   // venue location unknown: short flat walk
+    // Food stops with candidate restaurants go to the one nearest to where you are now.
+    let place = null;
+    if (e.choices) {
+      for (const c of e.choices) if (!place || (pos ? distM(pos, c) < distM(pos, place) : false)) place = c;
+      if (!place) { steps.push({ kind: 'event', name: e.name + ' (no matching open restaurant found)', arriveMin: t, startMin: Math.max(e.startMin, t), endMin: Math.max(e.startMin, t), late: false, noPlace: true }); return; }
+    }
+    const walkM = place && pos ? distM(pos, place) : 0;
+    const walk = place ? (pos ? walkTime(pos, place, pace) : 0) : first ? 0 : Math.min(walkMin, 5);   // no venue location: short flat walk
     const arrive = t + walk, begin = Math.max(e.startMin, arrive);
-    steps.push({ kind: 'event', name: e.name, arriveMin: arrive, startMin: begin, endMin: begin + e.durMin, late: begin > e.startMin });
+    steps.push({ kind: 'event', name: place ? `${e.name}: ${place.name}` : e.name, arriveMin: arrive, startMin: begin, endMin: begin + e.durMin, late: begin > e.startMin,
+      ...(place ? { place: { id: place.id, name: place.name, lat: place.lat, lng: place.lng, kind: place.kind, themes: place.themes }, walkMin: walk, walkM: Math.round(walkM) } : {}) });
+    if (place) { totalWalkM += walkM; totalWalkMin += walk; pos = place; }
     t = begin + e.durMin; first = false;
   };
 

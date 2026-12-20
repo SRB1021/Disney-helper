@@ -75,6 +75,18 @@ async function getSchedule(parkId) {
 }
 
 const { TZ } = require('./time');
+const { classify } = require('./food');
+
+// Restaurants in a park: name + location from /children, live status (when Disney reports one) from /live.
+async function getRestaurants(parkId) {
+  const [kids, live] = await Promise.all([getJson(`/entity/${parkId}/children`, 24 * 3600_000), getJson(`/entity/${parkId}/live`)]);
+  const status = new Map((live.liveData || []).filter((e) => e.entityType === 'RESTAURANT').map((e) => [e.id, e.status]));
+  return (kids.children || []).filter((c) => c.entityType === 'RESTAURANT' && c.name).map((c) => ({
+    id: c.id, name: c.name.replace(/™|®/g, ''), status: status.get(c.id) || null,
+    lat: c.location?.latitude ?? null, lng: c.location?.longitude ?? null, ...classify(c.name),
+  }));
+}
+
 const ymd = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 
 // Shows / entertainment with their showtimes (from the same cached /live call).
@@ -103,4 +115,4 @@ async function getParkHours(parkId) {
   };
 }
 
-module.exports = { configure, getParks, getLive, getLocations, getSchedule, getShows, getParkHours, normalize };
+module.exports = { configure, getParks, getLive, getLocations, getSchedule, getShows, getRestaurants, getParkHours, normalize };

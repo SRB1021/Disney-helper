@@ -13,6 +13,7 @@ const ROUTES = [
   ['GET', /^\/api\/parks\/([^/]+)\/live$/, (h, [id]) => h.live(id)],
   ['GET', /^\/api\/parks\/([^/]+)\/summary$/, (h, [id]) => h.summary(id)],
   ['GET', /^\/api\/parks\/([^/]+)\/shows$/, (h, [id]) => h.shows(id)],
+  ['GET', /^\/api\/parks\/([^/]+)\/food$/, (h, [id]) => h.food(id)],
   ['GET', /^\/api\/parks\/([^/]+)\/forecast$/, (h, [id]) => h.forecast(id)],
   ['GET', /^\/api\/parks\/([^/]+)\/weather$/, (h, [id]) => h.weather(id)],
   ['GET', /^\/api\/parks\/([^/]+)\/center$/, (h, [id]) => h.center(id)],
