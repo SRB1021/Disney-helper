@@ -26,6 +26,10 @@ function openDb(file = process.env.DB_PATH || './data/history.db') {
     (ride_id, park_id, ts, dow, hour, status, standby, ll_state, ll_start, ll_price)
     VALUES (?,?,?,?,?,?,?,?,?,?)`);
   return {
+    saveSnapshots(rows) {
+      db.exec('BEGIN');
+      try { for (const r of rows) this.saveSnapshot(r); db.exec('COMMIT'); } catch (e) { db.exec('ROLLBACK'); throw e; }
+    },
     saveSnapshot(r) {
       insert.run(r.rideId, r.parkId, r.ts, r.dow, r.hour, r.status ?? null,
         r.standby ?? null, r.llState ?? null, r.llStart ?? null, r.llPrice ?? null);
@@ -34,13 +38,13 @@ function openDb(file = process.env.DB_PATH || './data/history.db') {
       return db.prepare(`SELECT ts, status, standby, ll_state, ll_start, ll_price
         FROM snapshots WHERE ride_id = ? AND ts >= ? ORDER BY ts`).all(rideId, sinceTs);
     },
-    samplesByHour(rideId) {
+    samplesByHour(rideId, sinceTs = 0) {
       return db.prepare(`SELECT dow, hour, standby FROM snapshots
-        WHERE ride_id = ? AND standby IS NOT NULL`).all(rideId);
+        WHERE ride_id = ? AND ts >= ? AND standby IS NOT NULL`).all(rideId, sinceTs);
     },
-    samplesByPark(parkId) {
+    samplesByPark(parkId, sinceTs = 0) {
       return db.prepare(`SELECT dow, hour, standby FROM snapshots
-        WHERE park_id = ? AND standby IS NOT NULL`).all(parkId);
+        WHERE park_id = ? AND ts >= ? AND standby IS NOT NULL`).all(parkId, sinceTs);
     },
     count() { return db.prepare('SELECT COUNT(*) AS n FROM snapshots').get().n; },
     close() { db.close(); },

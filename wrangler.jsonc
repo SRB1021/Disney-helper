@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "disney-helper",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-06-01",
+
+  // The website (public/) is served as static assets; only /api/* runs the Worker.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Every 5 minutes: save ride wait times so history and predictions can build up.
+  "triggers": { "crons": ["*/5 * * * *"] },
+
+  "observability": { "enabled": true }
+
+  // History needs a D1 database. After `npx wrangler d1 create disney-helper`, paste the id here and
+  // uncomment (see README, "Deploy on Cloudflare"). Without it the site still works; history is just off.
+  // ,"d1_databases": [
+  //   { "binding": "DB", "database_name": "disney-helper", "database_id": "PASTE-YOUR-DATABASE-ID" }
+  // ]
+}

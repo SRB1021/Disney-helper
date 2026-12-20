@@ -1,5 +1,7 @@
 // Weather forecast from Open-Meteo (free, no API key): https://open-meteo.com
 const { fetchRetry } = require('./http');
+let FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
+function configure({ base } = {}) { if (base) FORECAST_URL = base; }
 const TTL_MS = 15 * 60_000;
 const cache = new Map();
 
@@ -31,7 +33,7 @@ async function getWeather(lat, lng) {
   const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL_MS) return hit.data;
-  const url = 'https://api.open-meteo.com/v1/forecast'
+  const url = FORECAST_URL
     + `?latitude=${lat}&longitude=${lng}&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=3`
     + '&hourly=temperature_2m,precipitation_probability,weather_code'
     + '&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code,sunrise,sunset';
@@ -42,4 +44,4 @@ async function getWeather(lat, lng) {
   return data;
 }
 
-module.exports = { getWeather, normalize, describe };
+module.exports = { configure, getWeather, normalize, describe };

@@ -76,6 +76,7 @@ function planLegacy(rides, { startMin = 540, endMin = 1260, walkMin = 10, events
 
 // ---------- proximity-based planner (used when every ride has coordinates) ----------
 const DEFAULT_PACE = 80; // meters per minute (~3 mph)
+const EXACT_MAX = 10;    // stops for which we search every route (cheap enough for a Worker's CPU limit)
 
 function distM(a, b) {
   const R = 6371000, rad = (d) => d * Math.PI / 180;
@@ -118,7 +119,7 @@ function twoOpt(order, start) {
   }
   return order;
 }
-// Exact shortest open path (Held-Karp dynamic programming). Fine for up to ~12 stops.
+// Exact shortest open path (Held-Karp dynamic programming). Cost doubles per stop, hence EXACT_MAX.
 function exactPath(rides, start) {
   const n = rides.length;
   const d = rides.map((a) => rides.map((b) => distM(a, b)));
@@ -146,7 +147,7 @@ function exactPath(rides, start) {
 }
 
 function orderByProximity(rides, start) {
-  if (rides.length <= 12) return rides.length < 2 ? [...rides] : exactPath(rides, start);
+  if (rides.length <= EXACT_MAX) return rides.length < 2 ? [...rides] : exactPath(rides, start);
   const heads = start ? [null] : rides;
   let bestOrder = null, bestLen = Infinity;
   for (const h of heads) {

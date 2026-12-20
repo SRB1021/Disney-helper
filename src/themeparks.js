@@ -1,7 +1,9 @@
 // Client for the free ThemeParks.wiki API (https://api.themeparks.wiki/docs).
 // NOTE: written against the documented response shape; verify against live data.
 const { fetchRetry } = require('./http');
-const BASE = 'https://api.themeparks.wiki/v1';
+let BASE = 'https://api.themeparks.wiki/v1';
+// Point the client somewhere else (tests, mirrors). Called by the Worker from its env vars.
+function configure({ base } = {}) { if (base) BASE = base.replace(/\/+$/, ''); }
 const TTL_MS = 60_000;
 const cache = new Map();
 
@@ -56,9 +58,10 @@ async function getLocations(parkId) {
   return { rides, center };
 }
 
-async function getLive(parkId) {
+async function getLive(parkId, { locations = true } = {}) {
   const data = await getJson(`/entity/${parkId}/live`);
   const rides = (data.liveData || []).filter((e) => e.entityType === 'ATTRACTION').map(normalize);
+  if (!locations) return rides;
   try {
     const { rides: loc } = await getLocations(parkId);
     for (const r of rides) if (loc[r.id]) Object.assign(r, loc[r.id]);
@@ -71,7 +74,7 @@ async function getSchedule(parkId) {
   return data.schedule || [];
 }
 
-const TZ = 'America/New_York';
+const { TZ } = require('./time');
 const ymd = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d);
 
 // Shows / entertainment with their showtimes (from the same cached /live call).
@@ -100,4 +103,4 @@ async function getParkHours(parkId) {
   };
 }
 
-module.exports = { getParks, getLive, getLocations, getSchedule, getShows, getParkHours, normalize };
+module.exports = { configure, getParks, getLive, getLocations, getSchedule, getShows, getParkHours, normalize };

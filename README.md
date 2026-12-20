@@ -6,7 +6,7 @@ Node + Express, SQLite (`node:sqlite`), no build step. Data: [ThemeParks.wiki](h
 ## Features
 Live waits with gray unavailable rides, favorites, search/filters and wait alerts · crowd level and park hours ·
 typical-wait-by-hour chart (fills in as history is collected) · map with your location, a suggested next ride and your
-plan's route · day planner that orders stops by walking distance (exact shortest route for up to 12 rides) with meal break and pinned shows · shows tab · 3-day weather with rain tips ·
+plan's route · day planner that orders stops by walking distance (exact shortest route for up to 10 rides) with meal break and pinned shows · shows tab · 3-day weather with rain tips ·
 quick park chooser (tap, or press 1-6).
 
 ## Run
@@ -23,6 +23,25 @@ Needs Node >= 22.13. The server polls every 5 minutes and stores snapshots in `D
 lost on redeploy and the service sleeps when idle (so it only records while awake). For real
 history use a paid plan with a disk at `/var/data` and set `DB_PATH=/var/data/history.db`.
 Render deploys the branch set in the service (currently `main`).
+
+## Deploy on Cloudflare
+
+The same code also runs as a Cloudflare Worker (`src/worker.mjs`) with the `public/` folder served as static assets.
+
+In the Cloudflare dashboard (Workers Builds), connect this repo and use:
+
+- Production branch: `claude/kind-hamilton-gyad0r`
+- Build command: `npm install`
+- Deploy command: `npx wrangler deploy`
+- Non-production branch deploy command: `npx wrangler versions upload`
+
+The site works right away. To also save ride-time history (for predictions and "typical wait" charts):
+
+1. `npx wrangler d1 create disney-helper`
+2. Paste the printed `database_id` into the `d1_databases` block in `wrangler.jsonc` and uncomment it.
+3. Deploy again. A cron job (every 5 minutes) then records wait times into D1.
+
+Local try-out: `npm run cf:dev`.
 
 ## Status
 The ThemeParks.wiki client (`src/themeparks.js`) has been checked against live data (parks, waits, Lightning Lane).
