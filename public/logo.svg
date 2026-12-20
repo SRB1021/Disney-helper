@@ -4,6 +4,11 @@
     <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe58a"/><stop offset="1" stop-color="#e8a91c"/></linearGradient>
   </defs>
   <circle cx="32" cy="32" r="30" fill="url(#g)" stroke="url(#gold)" stroke-width="3"/>
+  <!-- fireworks behind the castle -->
+  <g stroke-linecap="round" fill="none">
+    <g stroke="#ff9ec4" stroke-width="1.300"><path d="M12 14v-4M12 14v4M12 14h-4M12 14h4M9.200 11.200l-1.600-1.600M14.800 16.800l1.600 1.600M14.800 11.200l1.600-1.600M9.200 16.800l-1.600 1.600"/></g>
+    <g stroke="#8de8ff" stroke-width="1.300"><path d="M52 12v-4.500M52 12v4.500M52 12h-4.500M52 12h4.500M48.800 8.800l-1.800-1.800M55.200 15.200l1.800 1.800M55.200 8.800l1.800-1.800M48.800 15.200l-1.800 1.800"/></g>
+  </g>
   <!-- castle -->
   <g fill="url(#gold)">
     <rect x="12" y="38" width="40" height="14"/>
